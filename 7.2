@@ -1,0 +1,74 @@
+import java.sql.*;
+import java.util.*;
+
+public class ProductCRUD {
+    static final String URL = "jdbc:mysql://localhost:3306/nimbusdb";
+    static final String USER = "root";
+    static final String PASS = "yourpassword";
+
+    public static void main(String[] args) throws Exception {
+        Class.forName("com.mysql.cj.jdbc.Driver");
+        try (Connection con = DriverManager.getConnection(URL, USER, PASS);
+             Scanner sc = new Scanner(System.in)) {
+
+            con.setAutoCommit(false);
+            while (true) {
+                System.out.println("\n1.Insert  2.Display  3.Update  4.Delete  5.Exit");
+                switch (sc.nextInt()) {
+                    case 1 -> insert(con, sc);
+                    case 2 -> display(con);
+                    case 3 -> update(con, sc);
+                    case 4 -> delete(con, sc);
+                    case 5 -> { System.out.println("Exiting..."); return; }
+                    default -> System.out.println("Invalid choice!");
+                }
+            }
+        }
+    }
+
+    static void insert(Connection con, Scanner sc) {
+        try {
+            System.out.print("ID Name Price Qty: ");
+            int id = sc.nextInt(); String name = sc.next(); double price = sc.nextDouble(); int qty = sc.nextInt();
+            PreparedStatement ps = con.prepareStatement("INSERT INTO Product VALUES(?,?,?,?)");
+            ps.setInt(1, id); ps.setString(2, name); ps.setDouble(3, price); ps.setInt(4, qty);
+            ps.executeUpdate(); con.commit();
+            System.out.println("Inserted!");
+        } catch (Exception e) { rollback(con, e); }
+    }
+
+    static void display(Connection con) {
+        try (Statement st = con.createStatement();
+             ResultSet rs = st.executeQuery("SELECT * FROM Product")) {
+            System.out.println("ID\tName\tPrice\tQty");
+            while (rs.next())
+                System.out.printf("%d\t%s\t%.2f\t%d%n", rs.getInt(1), rs.getString(2), rs.getDouble(3), rs.getInt(4));
+        } catch (Exception e) { e.printStackTrace(); }
+    }
+
+    static void update(Connection con, Scanner sc) {
+        try {
+            System.out.print("ID Name Price Qty: ");
+            int id = sc.nextInt(); String name = sc.next(); double price = sc.nextDouble(); int qty = sc.nextInt();
+            PreparedStatement ps = con.prepareStatement("UPDATE Product SET ProductName=?,Price=?,Quantity=? WHERE ProductID=?");
+            ps.setString(1, name); ps.setDouble(2, price); ps.setInt(3, qty); ps.setInt(4, id);
+            if (ps.executeUpdate() > 0) { con.commit(); System.out.println("Updated!"); }
+            else System.out.println("Product not found!");
+        } catch (Exception e) { rollback(con, e); }
+    }
+
+    static void delete(Connection con, Scanner sc) {
+        try {
+            System.out.print("Enter ID: "); int id = sc.nextInt();
+            PreparedStatement ps = con.prepareStatement("DELETE FROM Product WHERE ProductID=?");
+            ps.setInt(1, id);
+            if (ps.executeUpdate() > 0) { con.commit(); System.out.println("Deleted!"); }
+            else System.out.println("Not found!");
+        } catch (Exception e) { rollback(con, e); }
+    }
+
+    static void rollback(Connection con, Exception e) {
+        try { con.rollback(); System.out.println("Error! Transaction rolled back."); } catch (SQLException ex) {}
+        e.printStackTrace();
+    }
+}
